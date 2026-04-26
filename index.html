@@ -1,0 +1,1169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Footmatrix — The Intelligence Behind the Transfer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@300;400;500;600;700&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --matrix-green: #00ff41;
+    --matrix-dim: #003b00;
+    --matrix-mid: #00a832;
+    --bg: #020c02;
+    --surface: rgba(0, 255, 65, 0.03);
+    --border: rgba(0, 255, 65, 0.12);
+    --border-bright: rgba(0, 255, 65, 0.35);
+    --text: #c8e6c8;
+    --text-dim: #4a7a4a;
+    --white: #e8f5e8;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 17px;
+    line-height: 1.6;
+    overflow-x: hidden;
+  }
+
+  /* ── Matrix Rain Canvas ── */
+  #matrix-canvas {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 0;
+    opacity: 0.18;
+    pointer-events: none;
+  }
+
+  /* ── Noise Overlay ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.4;
+  }
+
+  /* ── Layout ── */
+  .container {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 0 32px;
+    position: relative;
+    z-index: 2;
+  }
+
+  /* ── NAV ── */
+  nav {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 100;
+    padding: 20px 0;
+    background: linear-gradient(to bottom, rgba(2,12,2,0.95) 0%, transparent 100%);
+    backdrop-filter: blur(2px);
+  }
+
+  nav .inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 0 32px;
+  }
+
+  .logo {
+    font-family: 'Orbitron', monospace;
+    font-size: 1.2rem;
+    font-weight: 900;
+    color: var(--matrix-green);
+    letter-spacing: 0.1em;
+    text-decoration: none;
+    text-shadow: 0 0 20px rgba(0,255,65,0.5);
+  }
+
+  .logo span { color: var(--text-dim); font-weight: 400; }
+
+  nav a {
+    color: var(--text-dim);
+    text-decoration: none;
+    font-size: 0.85rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    transition: color 0.3s;
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  nav a:hover { color: var(--matrix-green); }
+
+  .nav-links { display: flex; gap: 36px; }
+
+  /* ── HERO ── */
+  .hero {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    padding-top: 80px;
+    position: relative;
+    z-index: 2;
+  }
+
+  .hero-content { max-width: 720px; }
+
+  .hero-tag {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--matrix-mid);
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    margin-bottom: 28px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    opacity: 0;
+    animation: fadeUp 0.8s ease forwards 0.2s;
+  }
+
+  .hero-tag::before {
+    content: '';
+    width: 40px; height: 1px;
+    background: var(--matrix-mid);
+  }
+
+  .hero h1 {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(2.2rem, 5vw, 3.8rem);
+    font-weight: 900;
+    line-height: 1.1;
+    color: var(--white);
+    margin-bottom: 24px;
+    opacity: 0;
+    animation: fadeUp 0.8s ease forwards 0.4s;
+  }
+
+  .hero h1 .green {
+    color: var(--matrix-green);
+    text-shadow: 0 0 30px rgba(0,255,65,0.4);
+  }
+
+  .hero p {
+    font-size: 1.15rem;
+    color: var(--text);
+    max-width: 540px;
+    margin-bottom: 48px;
+    font-weight: 300;
+    opacity: 0;
+    animation: fadeUp 0.8s ease forwards 0.6s;
+  }
+
+  .hero-cta {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+    opacity: 0;
+    animation: fadeUp 0.8s ease forwards 0.8s;
+  }
+
+  /* ── BUTTONS ── */
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--matrix-green);
+    color: #000;
+    padding: 14px 32px;
+    font-family: 'Orbitron', monospace;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    text-decoration: none;
+    border: none;
+    cursor: pointer;
+    clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+    transition: all 0.3s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .btn-primary::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+    transform: translateX(-100%);
+    transition: transform 0.5s;
+  }
+
+  .btn-primary:hover::after { transform: translateX(100%); }
+  .btn-primary:hover { box-shadow: 0 0 30px rgba(0,255,65,0.5); }
+
+  .btn-ghost {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    background: transparent;
+    color: var(--matrix-green);
+    padding: 14px 32px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.8rem;
+    letter-spacing: 0.1em;
+    text-decoration: none;
+    border: 1px solid var(--border-bright);
+    cursor: pointer;
+    transition: all 0.3s;
+  }
+
+  .btn-ghost:hover {
+    background: rgba(0,255,65,0.05);
+    border-color: var(--matrix-green);
+    box-shadow: 0 0 20px rgba(0,255,65,0.15) inset;
+  }
+
+  /* ── STATS BAR ── */
+  .stats-bar {
+    position: relative;
+    z-index: 2;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    padding: 28px 0;
+    margin-bottom: 100px;
+  }
+
+  .stats-inner {
+    display: flex;
+    justify-content: space-around;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 24px;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 0 32px;
+  }
+
+  .stat {
+    text-align: center;
+    position: relative;
+  }
+
+  .stat + .stat::before {
+    content: '';
+    position: absolute;
+    left: -40px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 1px;
+    height: 40px;
+    background: var(--border);
+  }
+
+  .stat-num {
+    font-family: 'Orbitron', monospace;
+    font-size: 1.8rem;
+    font-weight: 700;
+    color: var(--matrix-green);
+    text-shadow: 0 0 20px rgba(0,255,65,0.3);
+  }
+
+  .stat-label {
+    font-size: 0.7rem;
+    color: var(--text-dim);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  /* ── SECTION ── */
+  section {
+    position: relative;
+    z-index: 2;
+    margin-bottom: 120px;
+  }
+
+  .section-tag {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--matrix-mid);
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .section-tag::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .section-title {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(1.4rem, 3vw, 2rem);
+    font-weight: 700;
+    color: var(--white);
+    margin-bottom: 16px;
+  }
+
+  .section-sub {
+    font-size: 1rem;
+    color: var(--text-dim);
+    max-width: 520px;
+    margin-bottom: 56px;
+  }
+
+  /* ── FEATURE CARDS ── */
+  .cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+  }
+
+  .card {
+    background: var(--bg);
+    padding: 36px 32px;
+    position: relative;
+    overflow: hidden;
+    transition: background 0.4s;
+  }
+
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 2px;
+    background: linear-gradient(90deg, transparent, var(--matrix-green), transparent);
+    transform: scaleX(0);
+    transition: transform 0.4s;
+  }
+
+  .card:hover { background: rgba(0,255,65,0.02); }
+  .card:hover::before { transform: scaleX(1); }
+
+  /* Matrix code swirl on card hover */
+  .card-matrix {
+    position: absolute;
+    right: 16px;
+    top: 16px;
+    width: 80px;
+    height: 80px;
+    opacity: 0;
+    transition: opacity 0.3s;
+    pointer-events: none;
+  }
+
+  .card:hover .card-matrix { opacity: 1; }
+
+  .card-icon {
+    width: 44px; height: 44px;
+    border: 1px solid var(--border-bright);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 24px;
+    clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+    background: rgba(0,255,65,0.05);
+    font-size: 1.2rem;
+  }
+
+  .card h3 {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--white);
+    margin-bottom: 12px;
+    letter-spacing: 0.05em;
+  }
+
+  .card p {
+    font-size: 0.9rem;
+    color: var(--text-dim);
+    line-height: 1.7;
+  }
+
+  .card-tag {
+    display: inline-block;
+    margin-top: 20px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--matrix-mid);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    border: 1px solid var(--border);
+    padding: 3px 10px;
+  }
+
+  /* ── HOW IT WORKS ── */
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 0;
+    position: relative;
+  }
+
+  .steps::before {
+    content: '';
+    position: absolute;
+    top: 32px;
+    left: 10%;
+    right: 10%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--border-bright), transparent);
+  }
+
+  .step {
+    padding: 0 24px;
+    position: relative;
+  }
+
+  .step-num {
+    width: 64px; height: 64px;
+    border: 1px solid var(--border-bright);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Orbitron', monospace;
+    font-size: 1.1rem;
+    color: var(--matrix-green);
+    margin-bottom: 24px;
+    background: var(--bg);
+    position: relative;
+    z-index: 1;
+    clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+  }
+
+  .step h4 {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.8rem;
+    color: var(--white);
+    margin-bottom: 10px;
+    letter-spacing: 0.05em;
+  }
+
+  .step p {
+    font-size: 0.88rem;
+    color: var(--text-dim);
+    line-height: 1.7;
+  }
+
+  /* ── DEMO BOX ── */
+  .demo-box {
+    border: 1px solid var(--border);
+    background: rgba(0,0,0,0.6);
+    padding: 0;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .demo-bar {
+    background: rgba(0,255,65,0.06);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 20px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .demo-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+  }
+
+  .demo-dot:nth-child(1) { background: #ff5f56; }
+  .demo-dot:nth-child(2) { background: #ffbd2e; }
+  .demo-dot:nth-child(3) { background: var(--matrix-green); }
+
+  .demo-title {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--text-dim);
+    margin-left: 8px;
+    letter-spacing: 0.15em;
+  }
+
+  .demo-content {
+    padding: 28px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.85rem;
+    line-height: 2;
+  }
+
+  .demo-msg {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 16px;
+    opacity: 0;
+    transform: translateY(8px);
+    animation: msgAppear 0.5s ease forwards;
+  }
+
+  .demo-msg:nth-child(2) { animation-delay: 1s; }
+  .demo-msg:nth-child(3) { animation-delay: 2.2s; }
+  .demo-msg:nth-child(4) { animation-delay: 3.4s; }
+  .demo-msg:nth-child(5) { animation-delay: 4.6s; }
+
+  .demo-sender {
+    font-size: 0.65rem;
+    color: var(--text-dim);
+    min-width: 90px;
+    padding-top: 2px;
+  }
+
+  .demo-bubble {
+    padding: 10px 16px;
+    border: 1px solid var(--border);
+    font-size: 0.8rem;
+    line-height: 1.6;
+    max-width: 480px;
+  }
+
+  .demo-bubble.system {
+    border-color: var(--border-bright);
+    background: rgba(0,255,65,0.04);
+    color: var(--matrix-green);
+  }
+
+  .demo-bubble.user {
+    color: var(--text);
+  }
+
+  .demo-bubble.response {
+    color: var(--white);
+    border-color: rgba(0,255,65,0.2);
+    background: rgba(0,255,65,0.02);
+  }
+
+  /* ── LOADING INDICATOR ── */
+  .loader-demo {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    border: 1px solid var(--border);
+    width: fit-content;
+    opacity: 0;
+    animation: msgAppear 0.5s ease forwards 2s, fadeOut 0.4s ease forwards 3.2s;
+  }
+
+  .loader-bar {
+    width: 60px; height: 2px;
+    background: var(--border);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .loader-bar::after {
+    content: '';
+    position: absolute;
+    top: 0; left: -100%;
+    width: 100%; height: 100%;
+    background: var(--matrix-green);
+    animation: loadSlide 1.2s ease infinite;
+  }
+
+  .loader-text {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--matrix-mid);
+    letter-spacing: 0.15em;
+  }
+
+  /* ── WAITLIST ── */
+  .waitlist-section {
+    position: relative;
+    z-index: 2;
+    margin-bottom: 80px;
+  }
+
+  .waitlist-box {
+    border: 1px solid var(--border-bright);
+    background: rgba(0,255,65,0.02);
+    padding: 56px 48px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .waitlist-box::before,
+  .waitlist-box::after {
+    content: '';
+    position: absolute;
+    width: 200px; height: 200px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(0,255,65,0.06) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .waitlist-box::before { top: -100px; left: -100px; }
+  .waitlist-box::after { bottom: -100px; right: -100px; }
+
+  .waitlist-box h2 {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(1.3rem, 3vw, 2rem);
+    color: var(--white);
+    margin-bottom: 12px;
+  }
+
+  .waitlist-box p {
+    color: var(--text-dim);
+    margin-bottom: 36px;
+    font-size: 0.95rem;
+  }
+
+  .waitlist-form {
+    display: flex;
+    gap: 0;
+    max-width: 480px;
+    margin: 0 auto;
+  }
+
+  .waitlist-input {
+    flex: 1;
+    background: rgba(0,0,0,0.5);
+    border: 1px solid var(--border-bright);
+    border-right: none;
+    padding: 14px 20px;
+    color: var(--white);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.85rem;
+    outline: none;
+    transition: border-color 0.3s;
+  }
+
+  .waitlist-input:focus { border-color: var(--matrix-green); }
+  .waitlist-input::placeholder { color: var(--text-dim); }
+
+  .waitlist-form .btn-primary {
+    clip-path: none;
+    font-size: 0.7rem;
+    padding: 14px 24px;
+    white-space: nowrap;
+  }
+
+  /* ── FOOTER ── */
+  footer {
+    position: relative;
+    z-index: 2;
+    border-top: 1px solid var(--border);
+    padding: 32px 0;
+  }
+
+  .footer-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 0 32px;
+  }
+
+  .footer-copy {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--text-dim);
+    letter-spacing: 0.1em;
+  }
+
+  .footer-links {
+    display: flex;
+    gap: 24px;
+  }
+
+  .footer-links a {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--text-dim);
+    text-decoration: none;
+    letter-spacing: 0.1em;
+    transition: color 0.3s;
+  }
+
+  .footer-links a:hover { color: var(--matrix-green); }
+
+  /* ── GLITCH ── */
+  .glitch {
+    position: relative;
+  }
+
+  .glitch::before,
+  .glitch::after {
+    content: attr(data-text);
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    font-family: inherit;
+    font-size: inherit;
+    font-weight: inherit;
+    color: inherit;
+  }
+
+  .glitch::before {
+    left: 2px;
+    color: #00ff41;
+    clip-path: polygon(0 0, 100% 0, 100% 35%, 0 35%);
+    animation: glitch1 4s infinite linear;
+    opacity: 0;
+  }
+
+  .glitch::after {
+    left: -2px;
+    color: #0ff;
+    clip-path: polygon(0 60%, 100% 60%, 100% 100%, 0 100%);
+    animation: glitch2 4s infinite linear;
+    opacity: 0;
+  }
+
+  /* ── ANIMATIONS ── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes msgAppear {
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes fadeOut {
+    to { opacity: 0; }
+  }
+
+  @keyframes loadSlide {
+    0% { left: -100%; }
+    100% { left: 100%; }
+  }
+
+  @keyframes glitch1 {
+    0%, 92% { opacity: 0; }
+    93% { opacity: 0.8; transform: translateX(-2px); }
+    94% { opacity: 0; }
+    97% { opacity: 0.6; transform: translateX(2px); }
+    98%, 100% { opacity: 0; }
+  }
+
+  @keyframes glitch2 {
+    0%, 88% { opacity: 0; }
+    89% { opacity: 0.7; transform: translateX(2px); }
+    90% { opacity: 0; }
+    95% { opacity: 0.5; transform: translateX(-2px); }
+    96%, 100% { opacity: 0; }
+  }
+
+  @keyframes scanline {
+    0% { transform: translateY(-100%); }
+    100% { transform: translateY(100vh); }
+  }
+
+  .scanline {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(transparent, rgba(0,255,65,0.04), transparent);
+    z-index: 1;
+    animation: scanline 8s linear infinite;
+    pointer-events: none;
+  }
+
+  /* ── SCROLL REVEAL ── */
+  .reveal {
+    opacity: 0;
+    transform: translateY(24px);
+    transition: opacity 0.7s ease, transform 0.7s ease;
+  }
+
+  .reveal.visible {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* ── CORNER DECORATIONS ── */
+  .corner-deco {
+    position: absolute;
+    width: 24px; height: 24px;
+    pointer-events: none;
+  }
+
+  .corner-deco.tl { top: 0; left: 0; border-top: 1px solid var(--matrix-green); border-left: 1px solid var(--matrix-green); }
+  .corner-deco.tr { top: 0; right: 0; border-top: 1px solid var(--matrix-green); border-right: 1px solid var(--matrix-green); }
+  .corner-deco.bl { bottom: 0; left: 0; border-bottom: 1px solid var(--matrix-green); border-left: 1px solid var(--matrix-green); }
+  .corner-deco.br { bottom: 0; right: 0; border-bottom: 1px solid var(--matrix-green); border-right: 1px solid var(--matrix-green); }
+
+  /* success state */
+  .form-success {
+    display: none;
+    font-family: 'Share Tech Mono', monospace;
+    color: var(--matrix-green);
+    font-size: 0.85rem;
+    letter-spacing: 0.1em;
+    padding: 16px;
+    border: 1px solid var(--border-bright);
+    margin-top: 16px;
+  }
+
+  @media (max-width: 640px) {
+    .nav-links { display: none; }
+    .steps { gap: 40px; }
+    .steps::before { display: none; }
+    .waitlist-form { flex-direction: column; }
+    .waitlist-input { border-right: 1px solid var(--border-bright); }
+    .waitlist-form .btn-primary { clip-path: none; width: 100%; justify-content: center; }
+    .demo-sender { display: none; }
+    .stat + .stat::before { display: none; }
+    .waitlist-box { padding: 36px 24px; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="matrix-canvas"></canvas>
+<div class="scanline"></div>
+
+<!-- NAV -->
+<nav>
+  <div class="inner">
+    <a href="#" class="logo glitch" data-text="FOOTMATRIX">FOOT<span>MATRIX</span></a>
+    <div class="nav-links">
+      <a href="#how">Protocol</a>
+      <a href="#features">Features</a>
+      <a href="#waitlist">Access</a>
+    </div>
+  </div>
+</nav>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="container">
+    <div class="hero-content">
+      <div class="hero-tag">// system.initialize — football.intelligence v0.1</div>
+      <h1>
+        The <span class="green">Intelligence</span><br>
+        Behind the<br>
+        Transfer
+      </h1>
+      <p>
+        Your Sporting Director sends a request. We send back the player. 
+        AI-powered scouting delivered through WhatsApp — instantly, precisely, invisibly.
+      </p>
+      <div class="hero-cta">
+        <a href="#waitlist" class="btn-primary">Request Access ›</a>
+        <a href="#how" class="btn-ghost">See How It Works</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- STATS BAR -->
+<div class="stats-bar">
+  <div class="stats-inner">
+    <div class="stat">
+      <div class="stat-num">< 30s</div>
+      <div class="stat-label">Response Time</div>
+    </div>
+    <div class="stat">
+      <div class="stat-num">WhatsApp</div>
+      <div class="stat-label">Native Delivery</div>
+    </div>
+    <div class="stat">
+      <div class="stat-num">AI + Human</div>
+      <div class="stat-label">Scout Intelligence</div>
+    </div>
+    <div class="stat">
+      <div class="stat-num">Zero</div>
+      <div class="stat-label">Noise. Only Signal.</div>
+    </div>
+  </div>
+</div>
+
+<!-- HOW IT WORKS -->
+<section id="how">
+  <div class="container">
+    <div class="section-tag reveal">01 — Protocol</div>
+    <h2 class="section-title reveal">How Footmatrix Works</h2>
+    <p class="section-sub reveal">Three steps from request to the right player on the right club's desk.</p>
+
+    <div class="steps">
+      <div class="step reveal">
+        <div class="step-num">01</div>
+        <h4>Club Sends Request</h4>
+        <p>A Sporting Director messages you on WhatsApp. "We need a left-footed CB, max 24, EU passport, free agent." That's it.</p>
+      </div>
+      <div class="step reveal">
+        <div class="step-num">02</div>
+        <h4>Matrix Processes</h4>
+        <p>Footmatrix cross-references thousands of players with your scout's curated intelligence and identifies the best matches in real-time.</p>
+      </div>
+      <div class="step reveal">
+        <div class="step-num">03</div>
+        <h4>Profile Delivered</h4>
+        <p>A clean, high-end player profile lands in the Director's WhatsApp. Contract data, video, valuation, and a suitability score.</p>
+      </div>
+      <div class="step reveal">
+        <div class="step-num">04</div>
+        <h4>Deal Initiated</h4>
+        <p>The club responds. You're already ahead. No spreadsheets. No emails lost. The deal is live and you're in the room.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- DEMO -->
+<section>
+  <div class="container">
+    <div class="section-tag reveal">02 — Live Demo</div>
+    <h2 class="section-title reveal">See It In Action</h2>
+    <p class="section-sub reveal">This is what a Sporting Director sees on their phone.</p>
+
+    <div class="demo-box reveal" style="position:relative;">
+      <div class="corner-deco tl"></div>
+      <div class="corner-deco tr"></div>
+      <div class="corner-deco bl"></div>
+      <div class="corner-deco br"></div>
+      <div class="demo-bar">
+        <div class="demo-dot"></div>
+        <div class="demo-dot"></div>
+        <div class="demo-dot"></div>
+        <div class="demo-title">footmatrix.whatsapp — live session</div>
+      </div>
+      <div class="demo-content">
+        <div class="demo-msg">
+          <span class="demo-sender">SD_Lazio:</span>
+          <div class="demo-bubble user">Need a CB, right foot, under 23, Serie A level. Free or loan. Budget €2m/y salary.</div>
+        </div>
+
+        <div class="loader-demo">
+          <div class="loader-bar"></div>
+          <span class="loader-text">// scanning matrix...</span>
+        </div>
+
+        <div class="demo-msg">
+          <span class="demo-sender">FOOTMATRIX:</span>
+          <div class="demo-bubble system">✦ 3 matches found. Suitability scores: 94 / 87 / 82. Sending top profile.</div>
+        </div>
+
+        <div class="demo-msg">
+          <span class="demo-sender">FOOTMATRIX:</span>
+          <div class="demo-bubble response">
+            ◈ <strong>MARCO CARVALHO</strong> — CB — 22 yrs<br>
+            Club: Sporting CP B | Contract: Free (Jun 2025)<br>
+            Salary ask: €1.8m/y | TF: Free<br>
+            Passport: PT 🇵🇹 | Foot: Right<br>
+            Suitability: ██████████ 94%<br>
+            ▸ Highlights: youtu.be/xyz
+          </div>
+        </div>
+
+        <div class="demo-msg">
+          <span class="demo-sender">SD_Lazio:</span>
+          <div class="demo-bubble user">Perfect. Send contract info and set up a call.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FEATURES -->
+<section id="features">
+  <div class="container">
+    <div class="section-tag reveal">03 — Capabilities</div>
+    <h2 class="section-title reveal">What's Inside the Matrix</h2>
+    <p class="section-sub reveal">Not a database. Not a SaaS. A living intelligence system, built around your scout's knowledge.</p>
+
+    <div class="cards-grid reveal">
+      <div class="card">
+        <canvas class="card-matrix" width="80" height="80"></canvas>
+        <div class="card-icon">⚡</div>
+        <h3>Instant WhatsApp Delivery</h3>
+        <p>Profiles, videos, and financial data delivered directly to any Sporting Director's WhatsApp. No app downloads. No logins.</p>
+        <span class="card-tag">channel: whatsapp</span>
+      </div>
+      <div class="card">
+        <canvas class="card-matrix" width="80" height="80"></canvas>
+        <div class="card-icon">🎯</div>
+        <h3>Scout-Trained Intelligence</h3>
+        <p>The AI is powered by real scouting methodology. It doesn't just match stats — it understands context, potential, and fit.</p>
+        <span class="card-tag">model: scout.core</span>
+      </div>
+      <div class="card">
+        <canvas class="card-matrix" width="80" height="80"></canvas>
+        <div class="card-icon">🔍</div>
+        <h3>Natural Language Search</h3>
+        <p>Type like a human. "Left-footed striker, Bundesliga level, max 26, EU passport." The system handles the rest.</p>
+        <span class="card-tag">input: natural_language</span>
+      </div>
+      <div class="card">
+        <canvas class="card-matrix" width="80" height="80"></canvas>
+        <div class="card-icon">📊</div>
+        <h3>Suitability Scoring</h3>
+        <p>Every match comes with a score built from financial fit, technical profile, contract situation, and league level alignment.</p>
+        <span class="card-tag">output: ranked_profiles</span>
+      </div>
+      <div class="card">
+        <canvas class="card-matrix" width="80" height="80"></canvas>
+        <div class="card-icon">🔒</div>
+        <h3>Private by Design</h3>
+        <p>Each club sees only what you choose to share. Your network, your players, your intelligence — fully protected.</p>
+        <span class="card-tag">security: private_channel</span>
+      </div>
+      <div class="card">
+        <canvas class="card-matrix" width="80" height="80"></canvas>
+        <div class="card-icon">🌐</div>
+        <h3>Global Player Network</h3>
+        <p>From South America to Asia. From Sunday league prospects to top-flight movement. The network expands as you grow.</p>
+        <span class="card-tag">coverage: global</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- WAITLIST -->
+<section id="waitlist" class="waitlist-section">
+  <div class="container">
+    <div class="waitlist-box reveal" style="position:relative;">
+      <div class="corner-deco tl"></div>
+      <div class="corner-deco tr"></div>
+      <div class="corner-deco bl"></div>
+      <div class="corner-deco br"></div>
+      <div class="section-tag" style="justify-content:center; margin-bottom:24px;">04 — Early Access</div>
+      <h2>Enter the Matrix</h2>
+      <p>We're onboarding a select group of agencies and scouts. Drop your WhatsApp and we'll reach out directly.</p>
+      <div class="waitlist-form">
+        <input type="text" class="waitlist-input" id="wl-input" placeholder="+1 (555) WhatsApp number..." />
+        <button class="btn-primary" onclick="handleWaitlist()">Request Access</button>
+      </div>
+      <div class="form-success" id="form-success">
+        ✦ REQUEST RECEIVED — We'll reach out shortly. Welcome to the network.
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-inner">
+    <span class="footer-copy">© 2025 FOOTMATRIX · footmatrix.io · All rights reserved.</span>
+    <div class="footer-links">
+      <a href="#">Privacy</a>
+      <a href="#">Terms</a>
+      <a href="#">Contact</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+  // ── Matrix Rain ──
+  const canvas = document.getElementById('matrix-canvas');
+  const ctx = canvas.getContext('2d');
+
+  function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  const chars = 'アイウエオカキクケコサシスセソタチツテトナニヌネノ0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const fontSize = 14;
+  let columns = Math.floor(canvas.width / fontSize);
+  let drops = Array(columns).fill(1).map(() => Math.random() * -50);
+
+  function matrixRain() {
+    ctx.fillStyle = 'rgba(2, 12, 2, 0.05)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    for (let i = 0; i < drops.length; i++) {
+      const char = chars[Math.floor(Math.random() * chars.length)];
+      const progress = drops[i] / (canvas.height / fontSize);
+
+      if (progress < 0.3) {
+        ctx.fillStyle = `rgba(0, 255, 65, ${0.05 + progress * 0.2})`;
+      } else if (progress > 0.7) {
+        ctx.fillStyle = `rgba(0, 80, 20, ${0.3 - (progress - 0.7) * 0.5})`;
+      } else {
+        ctx.fillStyle = `rgba(0, 168, 50, ${0.1 + progress * 0.15})`;
+      }
+
+      ctx.font = `${fontSize}px 'Share Tech Mono', monospace`;
+      ctx.fillText(char, i * fontSize, drops[i] * fontSize);
+
+      if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) {
+        drops[i] = 0;
+      }
+      drops[i] += 0.4;
+    }
+  }
+
+  setInterval(matrixRain, 50);
+
+  // ── Card micro-matrix ──
+  document.querySelectorAll('.card').forEach(card => {
+    const miniCanvas = card.querySelector('.card-matrix');
+    const mctx = miniCanvas.getContext('2d');
+    const mChars = '01MATRIX';
+    let mDrops = Array(6).fill(0).map(() => Math.random() * -10);
+
+    card.addEventListener('mouseenter', () => {
+      const loop = setInterval(() => {
+        mctx.fillStyle = 'rgba(2, 12, 2, 0.15)';
+        mctx.fillRect(0, 0, 80, 80);
+        mctx.fillStyle = 'rgba(0, 255, 65, 0.5)';
+        mctx.font = '8px Share Tech Mono';
+        for (let i = 0; i < mDrops.length; i++) {
+          const ch = mChars[Math.floor(Math.random() * mChars.length)];
+          mctx.fillText(ch, i * 13, mDrops[i] * 10);
+          if (mDrops[i] * 10 > 80) mDrops[i] = 0;
+          mDrops[i] += 0.8;
+        }
+      }, 60);
+      card._matrixLoop = loop;
+    });
+
+    card.addEventListener('mouseleave', () => {
+      clearInterval(card._matrixLoop);
+      mctx.clearRect(0, 0, 80, 80);
+    });
+  });
+
+  // ── Scroll Reveal ──
+  const reveals = document.querySelectorAll('.reveal');
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach((entry, i) => {
+      if (entry.isIntersecting) {
+        setTimeout(() => entry.target.classList.add('visible'), i * 80);
+        observer.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.1 });
+
+  reveals.forEach(el => observer.observe(el));
+
+  // ── Waitlist ──
+  function handleWaitlist() {
+    const val = document.getElementById('wl-input').value.trim();
+    if (val.length > 5) {
+      document.getElementById('wl-input').value = '';
+      document.getElementById('form-success').style.display = 'block';
+    }
+  }
+
+  document.getElementById('wl-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') handleWaitlist();
+  });
+</script>
+</body>
+</html>
